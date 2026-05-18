@@ -104,4 +104,4 @@ torchvision = [
 
 
 [tool.uv]
-python-downloads = "never"
+python-downloads = "automatic"
