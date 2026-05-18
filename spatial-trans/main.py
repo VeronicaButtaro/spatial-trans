@@ -100,7 +100,14 @@ def main():
 
     ##### togli da qui
     import os
+    import torch
     print(f"il path è {os.getcwd()}")
+    # Verifica se CUDA è disponibile
+    print(torch.cuda.is_available())  # True se la GPU è rilevata
+    # Quante GPU sono disponibili
+    print(torch.cuda.device_count())
+    # Nome della GPU
+    print(torch.cuda.get_device_name(0))
     ##### fino qui
 
     # ── STEP 1: preprocessing spaziale ──────────────────────────────────
