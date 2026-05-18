@@ -6,8 +6,8 @@ import pandas as pd
 import numpy as np
 import time
 
-DATA_DIR = Path(r'../data\processed')
-OUT_DIR = Path(r'../data\processed')
+DATA_DIR = Path(r'../data/processed')
+OUT_DIR = Path(r'../data/processed')
 OUT_DIR.mkdir(exist_ok=True)
 
 FOLDS = list(range(6))
