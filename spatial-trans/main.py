@@ -98,6 +98,11 @@ def main():
     folds_to_run = [args.fold_idx] if args.debug else FOLDS
     t_main = time.time()
 
+    ##### togli da qui
+    import os
+    print(f"il path è {os.getcwd()}")
+    ##### fino qui
+
     # ── STEP 1: preprocessing spaziale ──────────────────────────────────
     for fold in folds_to_run:
         for split in ["train", "test"]:
