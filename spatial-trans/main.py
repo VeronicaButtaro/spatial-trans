@@ -46,7 +46,7 @@ SEED         = 42
 RUN_SEARCH   = True    # False → salta la search e usa best cfg già salvate
 RUN_FINAL    = True    # False → salta il final training
 RUN_ENSEMBLE = False    # False → salta l'ensemble evaluation
-SEARCH_MODELS_LIST = ["RGC","GATv2"]
+SEARCH_MODELS_LIST = ["RGC","GATv2","GATv2_het"]
 USE_RGAT     = False    # aggiunge RGAT (più lento)
 
 # =======================
@@ -70,7 +70,7 @@ def parse_args():
         "--mode",
         type=str,
         default="all",
-        choices=["all", "search", "final", "ensemble"],
+        choices=["all", "search", "final"],
         help="Quale parte del training eseguire"
     )
     parser.add_argument("--no_search", action="store_true", default=False,
@@ -91,6 +91,8 @@ def parse_args():
 
 def main():
     args = parse_args()
+    print(args)
+
     data_root = Path(args.data_root)
     out_root = Path(args.out_root)
     out_root.mkdir(parents=True, exist_ok=True)
@@ -173,7 +175,7 @@ def main():
     if args.mode in ("all", "final"):
         run_final_pipeline()
 
-    if args.mode in ("all", "ensemble"):
+    if not args.no_ensemble:
         run_ensemble_pipeline()
 
     print("\nDone.")

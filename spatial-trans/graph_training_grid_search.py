@@ -119,12 +119,13 @@ MODEL_DEFAULTS = {
         "loss_type": "focal", "focal_gamma": 2.0,
         "epochs": 150, "patience": 20, "eval_every": 10, "grad_clip": 1.0,
     },
+
     "RGAT": {
         "hidden_dim": 64, "num_layers": 3, "heads": 2, "dropout": 0.1,
         "lr": 5e-4, "weight_decay": 1e-4, "optimizer_name": "AdamW",
         "loss_type": "focal", "focal_gamma": 2.0,
         "epochs": 120, "patience": 15, "eval_every": 10, "grad_clip": 1.0,
-    },
+    }
 }
 GRID_SEARCH_SPACE = {
     "RGCN": {
@@ -157,6 +158,7 @@ GRID_SEARCH_SPACE = {
         "eval_every":      [5],
         "grad_clip":       [1.0],
     },
+
     "RGAT": {
         "hidden_dim":      [32, 64,128],
         "num_layers":      [2, 3],
@@ -172,6 +174,15 @@ GRID_SEARCH_SPACE = {
         "eval_every":      [5],
         "grad_clip":       [1.0],
     },
+}
+GRID_SEARCH_SPACE["GATv2Het"] = {
+    **GRID_SEARCH_SPACE["GATv2"],    # stessa griglia di GATv2
+    "edge_type_emb_dim": [4, 8, 16], # + sweep sull'embedding
+}
+
+MODEL_DEFAULTS["GATv2Het"] = {
+    **MODEL_DEFAULTS["GATv2"],       # eredita tutti i default di GATv2
+    "edge_type_emb_dim": 8,          # solo questo in più
 }
 
 NUMERIC_KEYS = {
@@ -461,6 +472,54 @@ class GATv2Model(nn.Module):
             x = F.dropout(x, p=self.dropout, training=self.training)
         return self.out_conv(x, edge_index, edge_attr)
 
+class GATv2_het_Model(nn.Module):
+    """GATv2 multi-layer con edge features: peso + tipo arco (spaziale/genico)."""
+
+    def __init__(
+        self, in_dim: int, hidden_dim: int, out_dim: int,
+        num_layers: int = 3, heads: int = 4, dropout: float = 0.2,
+        edge_type_emb_dim: int = 8,   # ← nuovo: dim embedding tipo arco
+    ):
+        super().__init__()
+        assert num_layers >= 2
+        assert hidden_dim % heads == 0
+
+        # Embedding learnable del tipo di arco (0=spaziale, 1=genico)
+        self.edge_type_emb = nn.Embedding(2, edge_type_emb_dim)
+
+        # edge_dim = 1 (peso) + edge_type_emb_dim (tipo)
+        edge_dim = 1 + edge_type_emb_dim
+
+        def make_conv(in_ch, out_ch, n_heads, concat):
+            return GATv2Conv(
+                in_channels=in_ch, out_channels=out_ch, heads=n_heads,
+                concat=concat, dropout=dropout,
+                edge_dim=edge_dim,          # ← aggiornato
+                add_self_loops=False,
+            )
+
+        self.hidden_layers = nn.ModuleList()
+        self.hidden_layers.append(make_conv(in_dim, hidden_dim // heads, heads, True))
+        for _ in range(num_layers - 2):
+            self.hidden_layers.append(make_conv(hidden_dim, hidden_dim // heads, heads, True))
+        self.out_conv = make_conv(hidden_dim, out_dim, 1, False)
+        self.dropout  = dropout
+
+    def forward(self, x, edge_index, edge_weight, edge_type):
+        # Costruisce edge_attr: [E, 1 + edge_type_emb_dim]
+        type_emb  = self.edge_type_emb(edge_type)              # [E, emb_dim]
+        edge_attr = torch.cat([edge_weight.unsqueeze(-1),       # [E, 1]
+                               type_emb], dim=1)               # [E, 1+emb_dim]
+
+        for conv in self.hidden_layers:
+            x = F.relu(conv(x, edge_index, edge_attr))
+            x = F.dropout(x, p=self.dropout, training=self.training)
+        return self.out_conv(x, edge_index, edge_attr)
+
+
+
+
+
 
 class RGATModel(nn.Module):
     """RGAT multi-layer con proiezione iniziale e LayerNorm."""
@@ -576,6 +635,12 @@ def build_model(model_name: str, in_dim: int, out_dim: int, cfg: dict) -> nn.Mod
             num_relations=NUM_RELATIONS, num_layers=cfg["num_layers"],
             heads=cfg["heads"], dropout=cfg["dropout"],
         )
+    if model_name == "GATv2_het":
+        return GATv2_het_Model(
+            in_dim=in_dim, hidden_dim=cfg["hidden_dim"], out_dim=out_dim,
+            num_layers=cfg["num_layers"], heads=cfg["heads"], dropout=cfg["dropout"],
+            edge_type_emb_dim=cfg.get("edge_type_emb_dim", 8),
+        )
     raise ValueError(f"Unknown model: {model_name}")
 
 
@@ -607,6 +672,9 @@ def forward_by_model(model_name: str, model: nn.Module, data: Data) -> torch.Ten
         return model(data.x, data.edge_index, data.edge_weight.unsqueeze(-1))
     if model_name == "RGAT":
         return model(data.x, data.edge_index, data.edge_type, data.edge_weight.unsqueeze(-1))
+    if model_name == "GATv2_het":
+        # ora passa edge_weight e edge_type separatamente
+        return model(data.x, data.edge_index, data.edge_weight, data.edge_type)
     raise ValueError(model_name)
 
 
@@ -618,7 +686,20 @@ def compute_metrics_from_logits(logits: torch.Tensor, y_true: torch.Tensor) -> d
     prec, rec, f1, _ = precision_recall_fscore_support(
         y_np, pred, average="binary", pos_label=1, zero_division=0
     )
-    return {"acc": float(acc), "precision": float(prec), "recall": float(rec), "f1": float(f1)}
+    # ── Metriche per classe ───────────────────────────────────────────
+    prec_pc, rec_pc, f1_pc, support_pc = precision_recall_fscore_support(
+        y_np, pred, average=None, labels=list(range(NUM_CLASSES)), zero_division=0
+    )
+    per_class = {
+        INV_LABEL_MAP[i]: {
+            "precision": float(prec_pc[i]),
+            "recall": float(rec_pc[i]),
+            "f1": float(f1_pc[i]),
+            "support": int(support_pc[i]),
+        }
+        for i in range(NUM_CLASSES)
+    }
+    return {"acc": float(acc), "precision": float(prec), "recall": float(rec), "f1": float(f1),"per_class": per_class}
 
 
 def evaluate_split(
@@ -931,13 +1012,26 @@ def train_single_fold(
     }
     cleanup()
 
+    def _flatten_per_class(metrics: dict, prefix: str) -> dict:
+        """Trasforma per_class in colonne flat: {prefix}_{metric}_{class}."""
+        out = {}
+        for cls_name, cls_m in metrics.get("per_class", {}).items():
+            for metric_name, val in cls_m.items():
+                out[f"{prefix}_{metric_name}_{cls_name}"] = val
+        return out
+
     return {
         "model": model_name, "fold": fold, "status": "OK",
-        "best_epoch":     int(best_epoch),
-        "val_acc":        val_m["acc"],   "val_precision": val_m["precision"],
-        "val_recall":     val_m["recall"], "val_f1":       val_m["f1"],
-        "test_acc":       test_m["acc"],  "test_precision": test_m["precision"],
-        "test_recall":    test_m["recall"], "test_f1":      test_m["f1"],
+        "best_epoch": int(best_epoch),
+        # metriche aggregate val
+        "val_acc": val_m["acc"], "val_precision": val_m["precision"],
+        "val_recall": val_m["recall"], "val_f1": val_m["f1"],
+        # metriche aggregate test
+        "test_acc": test_m["acc"], "test_precision": test_m["precision"],
+        "test_recall": test_m["recall"], "test_f1": test_m["f1"],
+        # ── per classe ──────────────────────────────────────────────────
+        **_flatten_per_class(val_m, "val"),
+        **_flatten_per_class(test_m, "test"),
     }
 
 
@@ -1139,7 +1233,21 @@ def train_final_models(
 
     final_df = pd.concat(all_rows, ignore_index=True)
     print_and_save_full_metrics(final_df, FINAL_DIR / "final_cv_results.csv", "FINAL CV RESULTS")
+
+    per_class_cols = [c for c in final_df.columns
+                      if any(cls in c for cls in INV_LABEL_MAP.values())]
+    if per_class_cols:
+        pc_df = final_df[["model", "fold", "status"] + per_class_cols].copy()
+        pc_path = FINAL_DIR / "final_per_class_metrics.csv"
+        pc_df.to_csv(pc_path, index=False)
+        print("\n📊 Per-class metrics:")
+        print(pc_df.round(4).to_string(index=False))
+        print(f"✅ Saved → {pc_path}")
+    # ─────────────────────────────────────────────────────────────────
+
     return final_df
+
+
 
 
 # =============================================================================
