@@ -90,7 +90,7 @@ INV_LABEL_MAP = {0: "stroma_group", 1: "tumor"}
 
 RUN_MAIN_SEARCH  = True
 RUN_RGAT_SEARCH  = True
-SEARCH_MODELS    = ["RGCN", "GATv2"]
+SEARCH_MODELS    = ["RGCN", "GATv2","GATv2Het"]
 MAIN_SEARCH_FOLDS = FOLDS
 RGAT_SEARCH_FOLDS = FOLDS
 
@@ -472,7 +472,7 @@ class GATv2Model(nn.Module):
             x = F.dropout(x, p=self.dropout, training=self.training)
         return self.out_conv(x, edge_index, edge_attr)
 
-class GATv2_het_Model(nn.Module):
+class GATv2Het(nn.Module):
     """GATv2 multi-layer con edge features: peso + tipo arco (spaziale/genico)."""
 
     def __init__(
@@ -635,8 +635,8 @@ def build_model(model_name: str, in_dim: int, out_dim: int, cfg: dict) -> nn.Mod
             num_relations=NUM_RELATIONS, num_layers=cfg["num_layers"],
             heads=cfg["heads"], dropout=cfg["dropout"],
         )
-    if model_name == "GATv2_het":
-        return GATv2_het_Model(
+    if model_name == "GATv2Het":
+        return GATv2Het(
             in_dim=in_dim, hidden_dim=cfg["hidden_dim"], out_dim=out_dim,
             num_layers=cfg["num_layers"], heads=cfg["heads"], dropout=cfg["dropout"],
             edge_type_emb_dim=cfg.get("edge_type_emb_dim", 8),
@@ -672,7 +672,7 @@ def forward_by_model(model_name: str, model: nn.Module, data: Data) -> torch.Ten
         return model(data.x, data.edge_index, data.edge_weight.unsqueeze(-1))
     if model_name == "RGAT":
         return model(data.x, data.edge_index, data.edge_type, data.edge_weight.unsqueeze(-1))
-    if model_name == "GATv2_het":
+    if model_name == "GATv2Het":
         # ora passa edge_weight e edge_type separatamente
         return model(data.x, data.edge_index, data.edge_weight, data.edge_type)
     raise ValueError(model_name)
@@ -1465,7 +1465,7 @@ def run_final_pipeline(folds: list = None) -> pd.DataFrame:
     for cfg_path in SEARCH_DIR.glob("*_best_cfg.json"):
         model_name = cfg_path.stem.replace("_best_cfg", "").upper()
         # normalizza nomi (es. "gatv2" → "GATv2")
-        for m in ("RGCN", "GATv2", "RGAT"):
+        for m in ("RGCN", "GATv2","GATv2Het", "RGAT"):
             if model_name == m.upper():
                 model_name = m
                 break
