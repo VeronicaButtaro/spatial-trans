@@ -46,7 +46,7 @@ SEED         = 42
 RUN_SEARCH   = True    # False → salta la search e usa best cfg già salvate
 RUN_FINAL    = True    # False → salta il final training
 RUN_ENSEMBLE = False    # False → salta l'ensemble evaluation
-SEARCH_MODELS_LIST = ["RGC","GATv2","GATv2_het"]
+SEARCH_MODELS = ["RGCN","GATv2","GATv2_het"]
 USE_RGAT     = False    # aggiunge RGAT (più lento)
 
 # =======================
@@ -87,6 +87,12 @@ def parse_args():
                         help="Salta l'ensemble evaluation")
     parser.add_argument("--no_rgat", action="store_true", default=False,
                         help="Esclude RGAT dalla search")
+    parser.add_argument(
+        "--results_dir",
+        type=str,
+        default="output/graph_results",
+        help="Directory root dove salvare tutti i risultati del training"
+    )
     return parser.parse_args()
 
 def main():
@@ -158,6 +164,19 @@ def main():
 
     print(f"Device: {DEVICE} | Seed: {SEED} | Data: {OUT_ROOT}")
     print(f"Class mapping: {INV_LABEL_MAP}")
+    import graph_training_grid_search as gtr
+    results_root = Path(args.results_dir)
+    gtr.OUT_DIR = results_root
+    gtr.MODELS_DIR = results_root / "saved_models"
+    gtr.SEARCH_DIR = results_root / "search"
+    gtr.EVAL_DIR = results_root / "eval"
+    gtr.FINAL_DIR = results_root / "final"
+
+    OUT_DIR = gtr.OUT_DIR
+    MODELS_DIR = gtr.MODELS_DIR
+    SEARCH_DIR = gtr.SEARCH_DIR
+    EVAL_DIR = gtr.EVAL_DIR
+    FINAL_DIR = gtr.FINAL_DIR
 
     # Crea directory output
     for p in (OUT_DIR, MODELS_DIR, SEARCH_DIR, EVAL_DIR, FINAL_DIR):
