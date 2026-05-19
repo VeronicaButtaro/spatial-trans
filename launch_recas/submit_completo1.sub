@@ -1,6 +1,6 @@
 universe   = vanilla
 executable = run.sh
-arguments  = --mode final --no_search --models GATv2  --results_dir output\GATV2_V1\completi
+arguments  = --mode final --no_search --models GATv2  --results_dir output\GATV2_V1
 
 output = console_$(ClusterId).$(ProcId).out
 error  = err_$(ClusterId).$(ProcId).err
