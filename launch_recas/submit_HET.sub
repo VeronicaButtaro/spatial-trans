@@ -1,6 +1,6 @@
 universe   = vanilla
 executable = run.sh
-arguments  = --models GATv2-het --no_ensemble --results_dir output/GATV2_het
+arguments  = --models GATv2Het --no_ensemble --results_dir output/GATV2Het
 
 output = console_$(ClusterId).$(ProcId).out
 error  = err_$(ClusterId).$(ProcId).err

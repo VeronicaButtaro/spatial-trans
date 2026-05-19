@@ -46,7 +46,7 @@ SEED         = 42
 RUN_SEARCH   = True    # False → salta la search e usa best cfg già salvate
 RUN_FINAL    = True    # False → salta il final training
 RUN_ENSEMBLE = False    # False → salta l'ensemble evaluation
-SEARCH_MODELS = ["RGCN","GATv2","GATv2_het"]
+SEARCH_MODELS = ["RGCN","GATv2","GATv2Het"]
 USE_RGAT     = False    # aggiunge RGAT (più lento)
 
 # =======================
