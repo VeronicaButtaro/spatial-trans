@@ -1453,7 +1453,7 @@ def run_search_pipeline(search_models: list = None, run_rgat: bool = True, folds
     return results
 
 
-def run_final_pipeline(folds: list = None) -> pd.DataFrame:
+def run_final_pipeline(folds: list = None, search_dir=None) :
     """
     Carica le best config dalla search e addestra i modelli finali.
     Richiede che run_search_pipeline() sia già stato eseguito.
@@ -1461,8 +1461,11 @@ def run_final_pipeline(folds: list = None) -> pd.DataFrame:
     Returns:
         pd.DataFrame con risultati finali
     """
+
+
+    search_dir = Path(search_dir) if search_dir else SEARCH_DIR
     search_results = {}
-    for cfg_path in SEARCH_DIR.glob("*_best_cfg.json"):
+    for cfg_path in search_dir.glob("*_best_cfg.json"):
         model_name = cfg_path.stem.replace("_best_cfg", "").upper()
         # normalizza nomi (es. "gatv2" → "GATv2")
         for m in ("RGCN", "GATv2","GATv2Het", "RGAT"):
