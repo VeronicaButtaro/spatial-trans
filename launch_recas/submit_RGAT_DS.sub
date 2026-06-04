@@ -11,6 +11,6 @@ request_memory = 128 GB
 request_disk   = 256 GB
 request_gpus   = 1
 
-requirements = Machine == "wn-gpu-fair-1-4-16.recas.ba.infn.it"
+#requirements = Machine == "wn-gpu-fair-1-4-16.recas.ba.infn.it"
 
 queue
