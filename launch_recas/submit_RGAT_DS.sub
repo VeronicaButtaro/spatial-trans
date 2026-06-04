@@ -1,6 +1,6 @@
 universe   = vanilla
-executable = run.sh
-arguments  = --models RGAT  --no_ensemble --results_dir output/RGAT
+executable = run_DS.sh
+arguments  = --models RGAT  --no_ensemble --results_dir output/RGAT_DS
 
 output = console_$(ClusterId).$(ProcId).out
 error  = err_$(ClusterId).$(ProcId).err
