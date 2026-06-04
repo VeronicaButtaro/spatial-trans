@@ -221,7 +221,7 @@ def build_graph_for_split(
 
     # ── 3. Estrai le node_features SOLTANTO dall'espressione genica ───
     expr_df = expr_df.loc[node_ids]
-    X_genes = expr_df.values.astype(np.float32)
+    X_genes = expr_df.select_dtypes(include=[np.number]).values.astype(np.float32)
 
     # Filtra anche l'oggetto adata agli stessi nodi
     adata = adata[node_ids].copy()
