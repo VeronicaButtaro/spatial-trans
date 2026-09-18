@@ -15,7 +15,19 @@ from Graph_construction_AB1 import *
 
 # Modulo di training (accesso esplicito per chiarezza)
 import graph_training_grid_search_unirelat as gtr
+DATA_DIR = Path(r'../data/processed')
+OUT_DIR = Path(r'../data/processed')
+OUT_DIR.mkdir(exist_ok=True)
 
+FOLDS = list(range(6))
+LABEL_COL = 'label_custom'
+DEFAULT_TARGET_CLASSES = ['tumor', 'stroma_group']
+SPATIAL_DIR_TEMPLATE = "fold_{fold}_spatial"
+SPATIAL_TRAIN_FILES = {
+    "filtered": "adata_hvg_filtered.h5ad",
+    "log1p" : "adata_hvg_log1p.h5ad",
+    "hvg_info": "info_highly_variable_genes.csv"
+}
 
 # =======================
 # Percorsi e configurazioni di base
