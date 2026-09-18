@@ -82,7 +82,7 @@ FINAL_DIR  = OUT_DIR / "final"
 
 FOLDS         = list(range(6))
 NUM_CLASSES   = 2
-NUM_RELATIONS = 2
+NUM_RELATIONS = 1
 SEED          = 42
 
 LABEL_MAP     = {"stroma_group": 0, "tumor": 1}
@@ -101,7 +101,7 @@ REFERENCE_FOLD           = 0
 
 GRID_SEARCH_LIMIT = None  # None = valuta tutte le combinazioni valide della griglia
 
-EDGE_TYPE_INFO = {0: "intra", 1: "inter"}
+EDGE_TYPE_INFO = {0: "intra"}
 DEFAULT_INFERENCE_RELATION_TYPE = 0
 
 MODEL_SEED_OFFSETS = {"RGCN": 101, "GATv2": 202, "RGAT": 303}
