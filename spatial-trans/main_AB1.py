@@ -212,4 +212,14 @@ def main():
     if args.mode in ("all", "search"):
         run_search_pipeline(search_models=run_models, run_rgat=run_rgat)
 
-    if
+    if args.mode in ("all", "final"):
+        run_final_pipeline()
+
+    if not args.no_ensemble:
+        run_ensemble_pipeline()
+
+    print("\nDone.")
+
+
+if __name__ == "__main__":
+    main()
