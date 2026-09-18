@@ -251,7 +251,11 @@ def main():
     print("STEP 3: training GNN")
 
     # Seed
-    seed_everything(args.seed)
+    global SEED, OUT_ROOT
+    SEED = args.seed
+    OUT_ROOT = Path(args.out_root) if args.out_root else OUT_ROOT
+
+    seed_everything(SEED)
 
     print(f"Device: {gtr.DEVICE} | Seed: {args.seed} | Data: {graph_out_root}")
     print(f"Class mapping: {gtr.INV_LABEL_MAP}")
