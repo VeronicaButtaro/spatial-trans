@@ -1,5 +1,5 @@
 from Processing_data import *
-from Graph_construction_AB1 import *
+from Graph_construction_AB3 import *
 from graph_training_grid_search_unirelat import *
 
 import pandas as pd
@@ -32,7 +32,8 @@ PRINT_TIMING = True
 
 # Graph parameters
 K_SPATIAL = 10  # spatial KNN within each image
-
+# gene-expression KNN across images
+K_GENE = 10
 SPATIAL_METRIC = "euclidean"  # "euclidean" or "cosine"
 GENE_INTRA_IMG = True  # if True, compute gene KNN within the same image as well
 
@@ -58,9 +59,10 @@ def parse_args():
     parser.add_argument("--data_root", type=str, default=str(DATA_ROOT))
     parser.add_argument("--out_root", type=str, default=str(OUT_ROOT))
     parser.add_argument("--k_spatial", type=int, default=K_SPATIAL)
+    parser.add_argument("--k_gene", type=int, default=K_GENE)
 
     parser.add_argument("--spatial_metric", type=str, default=SPATIAL_METRIC, choices=["euclidean", "cosine"])
-
+    parser.add_argument("--gene_intra_img", action="store_true", default=GENE_INTRA_IMG)
     parser.add_argument("--debug", action="store_true", default=DEBUG)
     parser.add_argument("--fold_idx", type=int, default=FOLD_IDX)
     parser.add_argument("--print_timing", action="store_true", default=PRINT_TIMING)
