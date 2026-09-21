@@ -1,5 +1,5 @@
 universe   = vanilla
-executable = run_AB1.sh
+executable = run_AB4.sh
 arguments  = --models RGAT --no_ensemble --results_dir output/RGAT_AB4
 
 output = console_$(ClusterId).$(ProcId).out
