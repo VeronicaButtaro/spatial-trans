@@ -155,13 +155,13 @@ def build_graph_for_split(
     if np.any(pd.isna(labels)):
         raise RuntimeError("Alcune label non mappate — controlla i valori di label_custom.")
 
-    # 3. Feature dei nodi: solo espressione genica
-    expr_df = expr_df.loc[node_ids]
+    # 3. Feature dei nodi: solo embedding UNI
+    img_df = img_df.loc[node_ids]
 
     if "label_custom" in expr_df.columns:
-        X_genes = expr_df.drop(columns=["label_custom"]).select_dtypes(include=[np.number]).values.astype(np.float32)
+        X_img = img_df.drop(columns=["label_custom"]).select_dtypes(include=[np.number]).values.astype(np.float32)
     else:
-        X_genes = expr_df.select_dtypes(include=[np.number]).values.astype(np.float32)
+        X_img = img_df.select_dtypes(include=[np.number]).values.astype(np.float32)
 
     # Filtra anche adata agli stessi nodi
     adata = adata[node_ids].copy()
@@ -183,7 +183,7 @@ def build_graph_for_split(
 
     return dict(
         node_ids=node_ids,
-        node_features=X_genes,
+        node_features=X_img,
         labels=labels,
         edge_index=edge_index,
         edge_weight=edge_weight,
