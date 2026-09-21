@@ -8,7 +8,7 @@ import pandas as pd
 import scanpy as sc
 import torch
 from sklearn.neighbors import NearestNeighbors
-
+from annoy import AnnoyIndex
 
 def load_fold_files(fold: int, data_root: Path):
     """Carica espressione, embedding UNI e dati spaziali per un dato fold."""
@@ -120,6 +120,49 @@ def build_spatial_edges(adata, node_ids, k_spatial: int = 8, metric: str = "eucl
     return np.array(rows), np.array(cols), np.array(weights, dtype="float32")
 
 
+
+def extract_img_matrix(img_df: pd.DataFrame):
+    """Estrae la matrice di espressione (rimuove la colonna label)."""
+    X        = img_df.drop(columns=["label_custom"]).values.astype("float32")
+    spot_ids = img_df.index.astype(str).to_list()
+    return X, spot_ids
+
+
+def build_long_edges_with_annoy(img_df: pd.DataFrame, k_gene: int = 10, gene_intra_img: bool = True):
+    """
+    Costruisce gli archi a lungo raggio basati sulla similarità di espressione genica,
+    usando AnnoyIndex (metrica angolare).
+    Restituisce (rows, cols, weights) come array numpy di ID stringa.
+    """
+    img_mat, spot_ids = extract_img_matrix(img_df)
+    n_genes = img_mat.shape[1]
+
+    ann = AnnoyIndex(n_genes, metric="angular")
+    for i, v in enumerate(img_mat):
+        ann.add_item(i, v)
+    ann.build(50)
+
+    spot_to_slide = pd.Index(spot_ids).to_series().str.extract(r"(ZEN\d{2})", expand=False).to_dict()
+    rows, cols, weights = [], [], []
+
+    for i, src_spot in enumerate(spot_ids):
+        src_slide  = spot_to_slide[src_spot]
+        nbr_ids, dists = ann.get_nns_by_item(i, 3 * k_gene + 1, include_distances=True)
+
+        kept = 0
+        for j, d in zip(nbr_ids[1:], dists[1:]):
+            dst_spot = spot_ids[j]
+            if (not gene_intra_img) and (spot_to_slide[dst_spot] == src_slide):
+                continue
+            sim = max(0.0, 1.0 - (d ** 2) / 2.0)
+            rows.append(src_spot);    cols.append(dst_spot);    weights.append(float(sim))
+            rows.append(dst_spot);    cols.append(src_spot);    weights.append(float(sim))
+            kept += 1
+            if kept >= k_gene:
+                break
+
+    return np.array(rows), np.array(cols), np.array(weights, dtype="float32")
+
 # =======================
 # COSTRUZIONE GRAFO COMPLETO PER SPLIT
 # =======================
@@ -128,8 +171,7 @@ def build_graph_for_split(
     expr_df,
     img_df,
     adata,
-    k_spatial,
-    metric,
+    k_gene, metric, gene_intra_img,
     target_classes=("tumor", "stroma_group"),
 ):
     # 1. Allineamento iniziale basato sull'indice dell'espressione
@@ -169,7 +211,7 @@ def build_graph_for_split(
     id2idx = {sid: i for i, sid in enumerate(node_ids)}
 
     # 4. Costruzione solo archi spaziali
-    r1, c1, w1 = build_spatial_edges(adata, node_ids, k_spatial, metric)
+    r1, c1, w1 = build_long_edges_with_annoy(expr_df, k_gene, gene_intra_img)
 
     if len(r1) == 0:
         raise RuntimeError("Nessun arco spaziale costruito — controlla coordinate spatial e k_spatial.")
@@ -249,7 +291,7 @@ def process_fold(
             expr_df=expr_df,
             img_df=img_df,
             adata=adata,
-            k_spatial=k_spatial,
+            k_,
             metric=spatial_metric,
         )
 
