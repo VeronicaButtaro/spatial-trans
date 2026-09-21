@@ -291,7 +291,7 @@ def process_fold(
             expr_df=expr_df,
             img_df=img_df,
             adata=adata,
-            k_,
+            k_gene=k_gene,
             metric=spatial_metric,
         )
 
