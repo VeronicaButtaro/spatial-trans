@@ -166,7 +166,7 @@ def main():
             fold=fold,
             data_root=data_root,
             out_root=out_root,
-            k_spatial=args.k_spatial,
+            k_gene=args.k_gene,
             spatial_metric=args.spatial_metric,
             print_timing=args.print_timing,
         )
