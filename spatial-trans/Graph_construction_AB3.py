@@ -270,7 +270,7 @@ def process_fold(
     fold: int,
     data_root: Path,
     out_root: Path,
-    k_spatial: int,
+    k_gene,
     spatial_metric: str,
     print_timing: bool,
 ):
