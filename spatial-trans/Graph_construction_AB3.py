@@ -123,9 +123,13 @@ def build_spatial_edges(adata, node_ids, k_spatial: int = 8, metric: str = "eucl
 
 def extract_img_matrix(img_df: pd.DataFrame):
     """Estrae la matrice di espressione (rimuove la colonna label)."""
-    X        = img_df.drop(columns=["label_custom"]).values.astype("float32")
+
+    cols_to_drop = [c for c in ["label_custom", "Patient_Id"] if c in img_df.columns]
+    X = img_df.drop(columns=cols_to_drop).values.astype("float32")
     spot_ids = img_df.index.astype(str).to_list()
     return X, spot_ids
+
+
 
 
 def build_long_edges_with_annoy(img_df: pd.DataFrame, k_gene: int = 10, gene_intra_img: bool = True):
@@ -210,8 +214,8 @@ def build_graph_for_split(
 
     id2idx = {sid: i for i, sid in enumerate(node_ids)}
 
-    # 4. Costruzione solo archi spaziali
-    r1, c1, w1 = build_long_edges_with_annoy(expr_df, k_gene, gene_intra_img)
+    # 4. Costruzione solo archi basati su immagini
+    r1, c1, w1 = build_long_edges_with_annoy(img_df, k_gene, gene_intra_img)
 
     if len(r1) == 0:
         raise RuntimeError("Nessun arco spaziale costruito — controlla coordinate spatial e k_spatial.")
