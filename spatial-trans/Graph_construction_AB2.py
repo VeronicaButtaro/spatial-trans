@@ -120,6 +120,13 @@ def build_spatial_edges(adata, node_ids, k_spatial: int = 8, metric: str = "eucl
     return np.array(rows), np.array(cols), np.array(weights, dtype="float32")
 
 
+def extract_uni_features(img_df: pd.DataFrame):
+    """Estrae la matrice di embedding UNI (rimuove colonne di metadati)."""
+    cols_to_drop = [c for c in ["label_custom", "Patient_Id"] if c in img_df.columns]
+    X= img_df.drop(columns=cols_to_drop).values.astype("float32")
+    node_ids = img_df.index.astype(str)
+    return X, node_ids
+
 # =======================
 # COSTRUZIONE GRAFO COMPLETO PER SPLIT
 # =======================
@@ -133,7 +140,8 @@ def build_graph_for_split(
     target_classes=("tumor", "stroma_group"),
 ):
     # 1. Allineamento iniziale basato sull'indice dell'espressione
-    node_ids = expr_df.index.values
+    X_uni, node_ids = extract_uni_features(img_df)
+    node_ids = np.array(node_ids)
 
     # 2. Filtra solo le classi target
     label_col = img_df.loc[node_ids, "label_custom"]
@@ -145,6 +153,7 @@ def build_graph_for_split(
         dropped = len(node_ids) - keep_mask.sum()
         print(f"  ⚠️ Filtrate {dropped} celle con label fuori da {target_classes}")
 
+    X_uni = X_uni[keep_mask]
     node_ids = node_ids[keep_mask]
     label_col = label_col.iloc[keep_mask]
 
@@ -155,13 +164,7 @@ def build_graph_for_split(
     if np.any(pd.isna(labels)):
         raise RuntimeError("Alcune label non mappate — controlla i valori di label_custom.")
 
-    # 3. Feature dei nodi: solo embedding UNI
-    img_df = img_df.loc[node_ids]
 
-    if "label_custom" in expr_df.columns:
-        X_img = img_df.drop(columns=["label_custom"]).select_dtypes(include=[np.number]).values.astype(np.float32)
-    else:
-        X_img = img_df.select_dtypes(include=[np.number]).values.astype(np.float32)
 
     # Filtra anche adata agli stessi nodi
     adata = adata[node_ids].copy()
@@ -183,7 +186,7 @@ def build_graph_for_split(
 
     return dict(
         node_ids=node_ids,
-        node_features=X_img,
+        node_features=X_uni,
         labels=labels,
         edge_index=edge_index,
         edge_weight=edge_weight,
