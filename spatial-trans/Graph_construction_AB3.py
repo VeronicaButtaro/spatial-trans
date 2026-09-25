@@ -179,6 +179,7 @@ def build_graph_for_split(
     target_classes=("tumor", "stroma_group"),
 ):
     # 1. Allineamento iniziale basato sull'indice dell'espressione
+    img_df=extract_img_matrix(img_df)
     node_ids = expr_df.index.values
 
     # 2. Filtra solo le classi target
