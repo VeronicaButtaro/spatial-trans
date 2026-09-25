@@ -179,11 +179,11 @@ def build_graph_for_split(
     target_classes=("tumor", "stroma_group"),
 ):
     # 1. Allineamento iniziale basato sull'indice dell'espressione
-    img_df=extract_img_matrix(img_df)
+    img_df1,node_ids=extract_img_matrix(img_df)
     node_ids = expr_df.index.values
 
     # 2. Filtra solo le classi target
-    label_col = img_df.loc[node_ids, "label_custom"]
+    label_col = img_df1.loc[node_ids, "label_custom"]
 
     keep_mask = label_col.isin(target_classes).values
     if keep_mask.sum() == 0:
@@ -216,7 +216,7 @@ def build_graph_for_split(
     id2idx = {sid: i for i, sid in enumerate(node_ids)}
 
     # 4. Costruzione solo archi basati su immagini
-    r1, c1, w1 = build_long_edges_with_annoy(img_df, k_gene, gene_intra_img)
+    r1, c1, w1 = build_long_edges_with_annoy(img_df1, k_gene, gene_intra_img)
 
     if len(r1) == 0:
         raise RuntimeError("Nessun arco spaziale costruito — controlla coordinate spatial e k_spatial.")
