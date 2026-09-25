@@ -7,4 +7,4 @@ source /lustrehome/verobutt/spatial-trans/.venv/bin/activate
 export HDF5_USE_FILE_LOCKING=FALSE
 # lancio il main
 
-python -u /lustrehome/verobutt/spatial-trans/spatial-trans/main_AB3.py $@
+python -u /lustrehome/verobutt/spatial-trans/spatial-trans/main_AB3.py "$@"
