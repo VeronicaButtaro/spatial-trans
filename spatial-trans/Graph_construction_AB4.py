@@ -289,7 +289,7 @@ k_gene,
             expr_df=expr_df,
             img_df=img_df,
             adata=adata,
-            k_gene=k_gene,
+            k_gene=k_gene,gene_intra_img=gene_intra_img
         )
 
         n_nodes = len(graph["node_ids"])
