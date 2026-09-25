@@ -165,9 +165,9 @@ def main():
         process_fold(
             fold=fold,
             data_root=data_root,
-            out_root=out_root,
-            k_spatial=args.k_spatial,
-            spatial_metric=args.spatial_metric,
+            out_root=out_root, k_gene=args.k_gene,
+            gene_intra_img=args.gene_intra_img,
+
             print_timing=args.print_timing,
         )
 
