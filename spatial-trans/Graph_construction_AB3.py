@@ -179,8 +179,8 @@ def build_graph_for_split(
     target_classes=("tumor", "stroma_group"),
 ):
     # 1. Allineamento iniziale basato sull'indice dell'espressione
-    img_df1,node_ids=extract_img_matrix(img_df)
-    node_ids = expr_df.index.values
+
+    node_ids = expr_df.index
 
     # 2. Filtra solo le classi target
     label_col = img_df.loc[node_ids, "label_custom"]
@@ -192,49 +192,51 @@ def build_graph_for_split(
         dropped = len(node_ids) - keep_mask.sum()
         print(f"  ⚠️ Filtrate {dropped} celle con label fuori da {target_classes}")
 
-    node_ids = node_ids[keep_mask]
-    label_col = label_col.iloc[keep_mask]
+    node_ids = node_ids[keep_mask.to_numpy()]
+    label_col = label_col.loc[node_ids]
 
-    # Mappa esplicita: stroma_group=0, tumor=1
     label_map = {"stroma_group": 0, "tumor": 1}
-    labels = label_col.map(label_map).values.astype("int64")
+    labels_mapped = label_col.map(label_map)
 
-    if np.any(pd.isna(labels)):
-        raise RuntimeError("Alcune label non mappate — controlla i valori di label_custom.")
+    if labels_mapped.isna().any():
+        raise RuntimeError("Alcune label non sono mappate.")
 
-    # 3. Feature dei nodi: solo espressione genica
+    labels = labels_mapped.to_numpy(dtype=np.int64)
+
+    # Applica lo stesso filtro a entrambe le modalità
     expr_df = expr_df.loc[node_ids]
+    img_df = img_df.loc[node_ids]
 
-    if "label_custom" in expr_df.columns:
-        X_genes = expr_df.drop(columns=["label_custom"]).select_dtypes(include=[np.number]).values.astype(np.float32)
-    else:
-        X_genes = expr_df.select_dtypes(include=[np.number]).values.astype(np.float32)
-
-    # Filtra anche adata agli stessi nodi
-    adata = adata[node_ids].copy()
+    X_genes = (
+        expr_df
+        .drop(columns=["label_custom"], errors="ignore")
+        .select_dtypes(include=[np.number])
+        .to_numpy(dtype=np.float32)
+    )
 
     id2idx = {sid: i for i, sid in enumerate(node_ids)}
 
-    # 4. Costruzione solo archi basati su immagini
-    r1, c1, w1 = build_long_edges_with_annoy(img_df1, k_gene, gene_intra_img)
+    # Passa il DataFrame filtrato, non una matrice NumPy
+    r1, c1, w1 = build_long_edges_with_annoy(
+        img_df, k_gene, gene_intra_img
+    )
 
     if len(r1) == 0:
-        raise RuntimeError("Nessun arco spaziale costruito — controlla coordinate spatial e k_spatial.")
+        raise RuntimeError(
+            "Nessun arco basato sugli embedding immagine costruito."
+        )
 
-    e1_src = np.vectorize(id2idx.get)(r1)
-    e1_dst = np.vectorize(id2idx.get)(c1)
-
-    edge_index = np.vstack([e1_src, e1_dst])
-    edge_weight = w1.astype("float32")
-    edge_type = np.zeros(len(w1), dtype="int64")  # solo archi spaziali
+    # L'accesso con [] fallisce esplicitamente se compare un ID inatteso
+    e1_src = np.asarray([id2idx[sid] for sid in r1], dtype=np.int64)
+    e1_dst = np.asarray([id2idx[sid] for sid in c1], dtype=np.int64)
 
     return dict(
-        node_ids=node_ids,
+        node_ids=node_ids.to_numpy(),
         node_features=X_genes,
         labels=labels,
-        edge_index=edge_index,
-        edge_weight=edge_weight,
-        edge_type=edge_type,
+        edge_index=np.vstack([e1_src, e1_dst]),
+        edge_weight=w1.astype(np.float32),
+        edge_type=np.zeros(len(w1), dtype=np.int64),
     )
 
 
