@@ -270,8 +270,7 @@ def process_fold(
     fold: int,
     data_root: Path,
     out_root: Path,
-    k_gene,
-    spatial_metric: str,
+    k_gene,gene_intra_img: bool,
     print_timing: bool,
 ):
     """Esegue l'intera pipeline di costruzione grafo per un singolo fold."""
@@ -295,8 +294,8 @@ def process_fold(
             expr_df=expr_df,
             img_df=img_df,
             adata=adata,
-            k_gene=k_gene,
-            metric=spatial_metric,
+            k_gene=k_gene,gene_intra_img=gene_intra_img
+
         )
 
         n_nodes = len(graph["node_ids"])
