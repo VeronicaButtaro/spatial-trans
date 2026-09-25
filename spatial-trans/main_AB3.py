@@ -167,7 +167,7 @@ def main():
             data_root=data_root,
             out_root=out_root,
             k_gene=args.k_gene,
-            spatial_metric=args.spatial_metric,
+            gene_intra_img=args.gene_intra_img,
             print_timing=args.print_timing,
         )
 
