@@ -20,6 +20,8 @@ def load_fold_files(fold: int, data_root: Path):
 
     ad_tr = sc.read_h5ad(data_root / f"train_{fold}_aligned.h5ad")
     ad_te = sc.read_h5ad(data_root / f"test_{fold}_aligned.h5ad")
+    for df in (expr_tr, expr_te, img_tr, img_te):
+        df.index = df.index.astype(str)
 
     return expr_tr, expr_te, img_tr, img_te, ad_tr, ad_te
 
@@ -121,7 +123,7 @@ def build_spatial_edges(adata, node_ids, k_spatial: int = 8, metric: str = "eucl
 #ARCHI Espressione
 def extract_expression_matrix(expr_df: pd.DataFrame):
     """Estrae la matrice di espressione (rimuove la colonna label)."""
-    X        = expr_df.drop(columns=["label_custom"]).values.astype("float32")
+    X = expr_df.drop(columns=["label_custom"]).values.astype("float32")
     spot_ids = expr_df.index.astype(str).to_list()
     return X, spot_ids
 
@@ -204,6 +206,7 @@ def build_graph_for_split(
 
 
     # Filtra anche adata agli stessi nodi
+    expr_df = expr_df.loc[node_ids]
     adata = adata[node_ids].copy()
 
     id2idx = {sid: i for i, sid in enumerate(node_ids)}
@@ -214,8 +217,14 @@ def build_graph_for_split(
     if len(r1) == 0:
         raise RuntimeError("Nessun arco spaziale costruito — controlla coordinate spatial e k_spatial.")
 
-    e1_src = np.vectorize(id2idx.get)(r1)
-    e1_dst = np.vectorize(id2idx.get)(c1)
+    missing = set(r1).union(c1) - set(id2idx)
+    if missing:
+        raise ValueError(
+            f"ID presenti negli archi ma non nei nodi: {list(missing)[:20]}"
+        )
+
+    e1_src = np.asarray([id2idx[sid] for sid in r1], dtype=np.int64)
+    e1_dst = np.asarray([id2idx[sid] for sid in c1], dtype=np.int64)
 
     edge_index = np.vstack([e1_src, e1_dst])
     edge_weight = w1.astype("float32")
