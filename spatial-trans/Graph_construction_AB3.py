@@ -175,7 +175,7 @@ def build_graph_for_split(
     expr_df,
     img_df,
     adata,
-    k_gene, metric, gene_intra_img,
+    k_gene, gene_intra_img,
     target_classes=("tumor", "stroma_group"),
 ):
     # 1. Allineamento iniziale basato sull'indice dell'espressione
