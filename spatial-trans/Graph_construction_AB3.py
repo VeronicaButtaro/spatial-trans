@@ -183,7 +183,7 @@ def build_graph_for_split(
     node_ids = expr_df.index.values
 
     # 2. Filtra solo le classi target
-    label_col = img_df1.loc[node_ids, "label_custom"]
+    label_col = img_df.loc[node_ids, "label_custom"]
 
     keep_mask = label_col.isin(target_classes).values
     if keep_mask.sum() == 0:
