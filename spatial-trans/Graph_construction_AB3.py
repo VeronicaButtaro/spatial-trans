@@ -192,7 +192,7 @@ def build_graph_for_split(
         dropped = len(node_ids) - keep_mask.sum()
         print(f"  ⚠️ Filtrate {dropped} celle con label fuori da {target_classes}")
 
-    node_ids = node_ids[keep_mask.to_numpy()]
+    node_ids = node_ids[keep_mask]
     label_col = label_col.loc[node_ids]
 
     label_map = {"stroma_group": 0, "tumor": 1}
