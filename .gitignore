@@ -12,4 +12,11 @@ spatial-trans/output
 # Virtual environments
 .venv
 
-comando per spostare file.txt
+# Cartella dati GNN LOPO
+new_data/ST_DATA/
+*.h5ad
+*.npz
+*.parquet
+*.pt
+*.csv
+*.csv.gz
