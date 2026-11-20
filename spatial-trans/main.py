@@ -30,8 +30,8 @@ FOLD_IDX = 0
 PRINT_TIMING = True
 
 # Graph parameters
-K_SPATIAL = 10                  # spatial KNN within each image
-K_GENE = 10                     # gene-expression KNN across images
+K_SPATIAL = 5                  # spatial KNN within each image
+K_GENE = 5                     # gene-expression KNN across images
 SPATIAL_METRIC = "euclidean"    # "euclidean" or "cosine"
 GENE_INTRA_IMG = True           # if True, compute gene KNN within the same image as well
 
