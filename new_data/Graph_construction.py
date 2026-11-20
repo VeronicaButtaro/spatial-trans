@@ -19,8 +19,48 @@ META_COLS = [
 ]
 
 
+def _build_spatial_adata_from_csv(img_df: pd.DataFrame, expr_df: pd.DataFrame) -> sc.AnnData:
+    """
+    Costruisce al volo un oggetto AnnData minimale con coordinate spaziali e slide_id
+    estraendoli direttamente dai CSV del fold (senza richiedere file .h5ad esterni).
+    """
+    common_idx = expr_df.index.intersection(img_df.index)
+    img_sub = img_df.loc[common_idx]
+    expr_sub = expr_df.loc[common_idx]
+
+    # Cerca le coordinate spaziali in img_df (o in fallback in expr_df)
+    coord_pairs = [("X", "Y"), ("xcoord", "ycoord"), ("x", "y")]
+    coords = None
+    for cx, cy in coord_pairs:
+        if {cx, cy}.issubset(img_sub.columns):
+            coords = img_sub[[cx, cy]].to_numpy(dtype=np.float32)
+            break
+        elif {cx, cy}.issubset(expr_sub.columns):
+            coords = expr_sub[[cx, cy]].to_numpy(dtype=np.float32)
+            break
+
+    if coords is None:
+        raise KeyError(
+            f"Coordinate spaziali non trovate nei CSV (cercate {coord_pairs}). "
+            f"Colonne img: {list(img_sub.columns[:15])}"
+        )
+
+    obs = pd.DataFrame(index=common_idx.astype(str))
+    obs["X"] = coords[:, 0]
+    obs["Y"] = coords[:, 1]
+
+    if "slide_id" in img_sub.columns:
+        obs["slide_id"] = img_sub["slide_id"].astype(str).values
+    elif "slide_id" in expr_sub.columns:
+        obs["slide_id"] = expr_sub["slide_id"].astype(str).values
+
+    adata = sc.AnnData(obs=obs)
+    adata.obsm["spatial"] = coords
+    return adata
+
+
 def load_fold_files(fold: int, data_root: Path):
-    """Carica espressione, embedding UNI e dati spaziali per un dato fold."""
+    """Carica espressione, embedding UNI e costruisce i metadati spaziali dai nuovi CSV."""
     csv_dir = data_root / "processed_data" if (data_root / "processed_data").exists() else data_root
 
     expr_tr = pd.read_csv(csv_dir / f"train_{fold}.csv", index_col=0)
@@ -29,8 +69,14 @@ def load_fold_files(fold: int, data_root: Path):
     img_tr = pd.read_csv(csv_dir / f"train_{fold}_img.csv", index_col=0)
     img_te = pd.read_csv(csv_dir / f"test_{fold}_img.csv", index_col=0)
 
-    ad_tr = sc.read_h5ad(data_root / f"train_{fold}_aligned.h5ad")
-    ad_te = sc.read_h5ad(data_root / f"test_{fold}_aligned.h5ad")
+    # Rimuove eventuali indici duplicati
+    expr_tr = expr_tr[~expr_tr.index.duplicated(keep="first")]
+    expr_te = expr_te[~expr_te.index.duplicated(keep="first")]
+    img_tr = img_tr[~img_tr.index.duplicated(keep="first")]
+    img_te = img_te[~img_te.index.duplicated(keep="first")]
+
+    ad_tr = _build_spatial_adata_from_csv(img_tr, expr_tr)
+    ad_te = _build_spatial_adata_from_csv(img_te, expr_te)
 
     return expr_tr, expr_te, img_tr, img_te, ad_tr, ad_te
 
@@ -89,7 +135,7 @@ def load_and_align_fold(fold: int, data_root: Path, print_timing: bool = True):
 def extract_uni_features(img_df: pd.DataFrame):
     """Estrae la matrice di embedding UNI (rimuove tutte le colonne di metadati)."""
     cols_to_drop = [c for c in META_COLS if c in img_df.columns]
-    X = img_df.drop(columns=cols_to_drop).values.astype("float32")
+    X = img_df.drop(columns=cols_to_drop).select_dtypes(include=[np.number]).values.astype("float32")
     node_ids = img_df.index.astype(str)
     return X, node_ids
 
@@ -154,7 +200,7 @@ def build_spatial_edges(adata, node_ids, k_spatial: int = 8, metric: str = "eucl
 def extract_expression_matrix(expr_df: pd.DataFrame):
     """Estrae la matrice di espressione (rimuove tutte le colonne di metadati)."""
     cols_to_drop = [c for c in META_COLS if c in expr_df.columns]
-    X = expr_df.drop(columns=cols_to_drop).values.astype("float32")
+    X = expr_df.drop(columns=cols_to_drop).select_dtypes(include=[np.number]).values.astype("float32")
     spot_ids = expr_df.index.astype(str).to_list()
     return X, spot_ids
 
@@ -211,24 +257,35 @@ def build_graph_for_split(
     X_uni, node_ids = extract_uni_features(img_df)
     node_ids = np.array(node_ids)
 
-    # ── Filtra solo le classi target ──────────────────────────────────
+    # ── Filtra solo le classi target (gestisce sia 0/1 numerici sia "non"/"tumor") ──
     target_col_name = "tumor" if "tumor" in img_df.columns else "label_custom"
-    label_col = img_df[target_col_name].astype(str).str.strip()
-    keep_mask = label_col.isin(target_classes).values
+    raw_label = img_df[target_col_name]
 
-    if keep_mask.sum() == 0:
-        raise RuntimeError(f"Nessun nodo con label in {target_classes} — controlla '{target_col_name}'.")
-    if keep_mask.sum() < len(node_ids):
-        dropped = len(node_ids) - keep_mask.sum()
-        print(f"  ⚠️ Filtrate {dropped} celle con label fuori da {target_classes}")
+    if pd.api.types.is_numeric_dtype(raw_label):
+        keep_mask = raw_label.isin([0, 1]).values
+        if keep_mask.sum() == 0:
+            raise RuntimeError(f"Nessun nodo con label in [0, 1] — controlla '{target_col_name}'.")
+        if keep_mask.sum() < len(node_ids):
+            dropped = len(node_ids) - keep_mask.sum()
+            print(f"  ⚠️ Filtrate {dropped} celle con label fuori da [0, 1]")
+        node_ids = node_ids[keep_mask]
+        X_uni = X_uni[keep_mask]
+        labels = raw_label.iloc[keep_mask].values.astype("int64")
+    else:
+        label_col = raw_label.astype(str).str.strip().str.lower()
+        keep_mask = label_col.isin(target_classes).values
+        if keep_mask.sum() == 0:
+            raise RuntimeError(f"Nessun nodo con label in {target_classes} — valori trovati: {label_col.unique()}")
+        if keep_mask.sum() < len(node_ids):
+            dropped = len(node_ids) - keep_mask.sum()
+            print(f"  ⚠️ Filtrate {dropped} celle con label fuori da {target_classes}")
+        node_ids = node_ids[keep_mask]
+        X_uni = X_uni[keep_mask]
+        label_col = label_col.iloc[keep_mask]
 
-    node_ids = node_ids[keep_mask]
-    X_uni = X_uni[keep_mask]
-    label_col = label_col.iloc[keep_mask]
-
-    # Mappa esplicita: non=0, tumor=1
-    label_map = {"non": 0, "tumor": 1}
-    labels = label_col.map(label_map).values.astype("int64")
+        # Mappa esplicita: non=0, tumor=1
+        label_map = {"non": 0, "tumor": 1}
+        labels = label_col.map(label_map).values.astype("int64")
 
     if np.any(np.isnan(labels.astype(float))):
         raise RuntimeError(f"Alcune label non mappate — controlla i valori di '{target_col_name}'.")
