@@ -1,13 +1,14 @@
 from Processing_data import *
 from Graph_construction import *
 from graph_training_grid_search import *
-
+import sys
+import torch
 import pandas as pd
 import numpy as np
 import time
 
 DATA_DIR = Path(r'../data/processed')
-OUT_DIR = Path(r'../data/processed')
+OUT_DIR = Path(r'../data/processed/k_5')
 OUT_DIR.mkdir(exist_ok=True)
 
 FOLDS = list(range(6))
@@ -21,7 +22,7 @@ SPATIAL_TRAIN_FILES = {
 }
 
 
-DATA_ROOT = Path(r"../data/processed")
+DATA_ROOT = Path(r"../data/processed/k_5")
 
 # DEBUG option: if True, executes only on a single fold (FOLD_IDX) and prints additional info
 # if printing timing, the code will print the time taken for each fold and the total time at the end
@@ -35,13 +36,13 @@ K_GENE = 5                     # gene-expression KNN across images
 SPATIAL_METRIC = "euclidean"    # "euclidean" or "cosine"
 GENE_INTRA_IMG = True           # if True, compute gene KNN within the same image as well
 
-OUT_ROOT = Path(r"../data/processed/graph_folds")
+OUT_ROOT = Path(r"../data/processed/k_5/graph_folds")
 OUT_ROOT.mkdir(parents=True, exist_ok=True)
 folds_to_run = [FOLD_IDX] if DEBUG else list(range(6))  # 6 folds: 0..5
 
 all_results = {}  # store intermediate results if needed
 # Training options
-TRAINING_OUT = Path(r"output/graph_results")
+TRAINING_OUT = Path(r"output/k_5/graph_results")
 SEED         = 42
 RUN_SEARCH   = True    # False → salta la search e usa best cfg già salvate
 RUN_FINAL    = True    # False → salta il final training
@@ -90,12 +91,42 @@ def parse_args():
     parser.add_argument(
         "--results_dir",
         type=str,
-        default="output/graph_results",
+        default="output/k_5/graph_results",
         help="Directory root dove salvare tutti i risultati del training"
     )
     return parser.parse_args()
 
+
+def setup_gpu(require_gpu: bool = True, gpu_index: int = 0) -> torch.device:
+    """
+    Verifica la disponibilità della GPU, stampa le informazioni diagnostiche
+    e restituisce il torch.device pronto per l'uso.
+    """
+    if not torch.cuda.is_available():
+        print("CUDA non disponibile su questo nodo.")
+        print(f"PyTorch {torch.__version__}, compilato per CUDA {torch.version.cuda}")
+        if require_gpu:
+            sys.exit(1)
+        return torch.device("cpu")
+
+    num_gpus = torch.cuda.device_count()
+    if gpu_index >= num_gpus:
+        print(f"Errore: richiesta GPU {gpu_index}, ma solo {num_gpus} visibili.")
+        sys.exit(1)
+
+    device = torch.device(f"cuda:{gpu_index}")
+    print(f"CUDA disponibile: versione {torch.version.cuda}")
+    print(f"PyTorch {torch.__version__}")
+    print(f"GPU in uso: {torch.cuda.get_device_name(gpu_index)} ({num_gpus} visibili)")
+
+    return device
+
+
 def main():
+    device = setup_gpu(require_gpu=True)
+    print(f"Avvio esperimento su: {device}")
+
+
     args = parse_args()
     print(args)
 
