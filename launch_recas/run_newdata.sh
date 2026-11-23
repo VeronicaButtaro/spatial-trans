@@ -4,4 +4,4 @@
 source /lustrehome/verobutt/spatial-trans/.venv/bin/activate
 
 # lancio il main
-python -u /lustrehome/verobutt/spatial-trans/spatial-trans/new_data/main_def.py $@
+python -u /lustrehome/verobutt/spatial-trans/spatial-trans/new_data/main_nd.py $@
