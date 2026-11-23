@@ -4,7 +4,7 @@
 # Pipeline completa per i tuoi dati LOPO (5 pazienti):
 #   STEP 1 (opzionale, disattivato di default): i file train_fold{k}.h5ad e
 #          test_fold{k}.h5ad sono già pronti e allineati sulle 3.000 HVG.
-#   STEP 2: costruzione grafi multimodali (.npz) tramite Graph_construction.py
+#   STEP 2: costruzione grafi multimodali (.npz) tramite Graph_construction_nd.py
 #   STEP 3: grid search, final training ed ensemble tramite graph_training_grid_search.py
 # =============================================================================
 
@@ -14,8 +14,8 @@ import time
 from pathlib import Path
 
 import torch
-import Graph_construction as gc_mod
-import Graph_training_grid_search as gtr
+import Graph_construction_nd as gc_mod
+import Graph_training_grid_search_nd as gtr
 
 # =============================================================================
 # CONFIGURAZIONE PER I TUOI DATI
